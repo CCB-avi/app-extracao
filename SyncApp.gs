@@ -60,10 +60,14 @@ function saida(o) {
   return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 }
 
+// Planilha base: "Controle_Exploracao_ACANGATA_UPA4_AUTEF v2" (desde 18/12/2026).
+// Para trocar de planilha, mude só este ID (o trecho entre /d/ e /edit no endereço).
+const PLANILHA_ID = '1zM_vdFB3CXROQJBpKOW2xm5H9AQaAMdenhzcwlpQKOI';
+let ss__ = null;
 const ss_ = () => {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss) throw new Error('O script precisa ser criado dentro da planilha (Extensões > Apps Script)');
-  return ss;
+  if (!ss__) ss__ = PLANILHA_ID ? SpreadsheetApp.openById(PLANILHA_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss__) throw new Error('Planilha não encontrada');
+  return ss__;
 };
 
 // Garante que a aba tem as colunas extras usadas pelo app (ID do app e ficha do romaneio)
@@ -176,7 +180,7 @@ function aplicar_(ops, por) {
       catch (x) { erros.push({ id: o.id, erro: c.aba + ' linha ' + (i + 2) + ': ' + (x.message || x) }); }
     });
   });
-  // PATIOS: liberação para o arraste feita pelo digitador no app (colunas AJ, AK, AL)
+  // PATIOS: liberação para o arraste feita pelo digitador no app (colunas AK, AL, AM)
   const lib = ops.filter(o => o.tipo === 'libera');
   if (lib.length) {
     const sh = patiosLib_();
@@ -304,8 +308,9 @@ function cadastra_(rg, vals) {
   }));
 }
 
-// Colunas da liberação pelo app na aba PATIOS: AJ = "S", AK = quem liberou, AL = quando
-const LIB_COL = 36;
+// Colunas da liberação pelo app na aba PATIOS: AK = "S", AL = quem liberou, AM = quando
+// (a coluna AJ é o "Mapa de arraste (último)" da planilha nova)
+const LIB_COL = 37;
 function patiosLib_() {
   const sh = ss_().getSheetByName('PATIOS');
   colunas_(sh, LIB_COL + 2);
@@ -384,9 +389,12 @@ function dados_() {
   });
   // SALDO_AUTEF: crédito e nome científico
   sh = ss.getSheetByName('SALDO_AUTEF');
-  sh.getRange(4, 1, 54, 6).getValues().forEach(r => {
-    if (r[0]) out.autef[r[0]] = { c: r[2] || '', cr: Number(r[5]) || 0 };
-  });
+  const sa = sh.getRange(4, 1, Math.max(1, sh.getLastRow() - 3), 6).getValues();
+  for (const r of sa) {
+    if (!r[0]) continue;
+    if (String(r[0]).trim().toUpperCase() === 'TOTAL') break;
+    out.autef[r[0]] = { c: r[2] || '', cr: Number(r[5]) || 0 };
+  }
   return out;
 }
 
