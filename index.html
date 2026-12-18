@@ -214,7 +214,7 @@ a{color:var(--grnink)}
    <label>Local<select id="r-local" class="seln" data-c="loc"></select></label>
    <label>Romaneador<select id="r-rom" class="seln" data-c="rom"></select></label>
   </div></div>
-  <div class="muted">Diâmetros em cm, comprimento em m. Enter passa para o próximo campo; no fim da linha cria a próxima tora (mesma árvore, próxima secção).</div>
+  <div class="muted">Diâmetros em cm, comprimento em m. Enter passa para o próximo campo; no fim da linha cria a próxima tora (mesma árvore, próxima secção). A lista do Nº árvore mostra só as árvores liberadas para medir: derrubadas, que não ficaram na mata e cujo pátio já teve arraste. Linhas sem nenhuma medida não contam e somem ao voltar para as fichas.</div>
   <div class="scroll"><table class="rg" id="r-grid"></table></div>
   <div class="row" style="margin:10px 0"><button id="r-add">+ Tora</button><span class="muted" id="r-tot"></span></div>
   <div class="row"><button class="warn" id="r-del">Excluir ficha</button></div>
@@ -365,6 +365,7 @@ const autInfo=e=>{const o=(S.cfg.autef||{})[e]||{};const a=AUT.find(x=>x.e===e)|
 
 /* ---------- compute ---------- */
 const fdoc=f=>{const b=S.folhas[f];if(!pendF[f]&&!inflF[f])return b;const o=clone(b);if(inflF[f])merge(o,inflF[f]);if(pendF[f])merge(o,pendF[f]);return o};
+const MEDK=['d1M','d1m','d2M','d2m','c','o1M','o1m','o2M','o2m'];const blankT=x=>MEDK.every(k=>x[k]==null||String(x[k]).trim()==='');
 function romCalc(x){
  const t=byNo.get(+x.a)||null,r={t};
  const [a,b,c,d,L]=['d1M','d1m','d2M','d2m','c'].map(k=>num(x[k]));
@@ -373,7 +374,7 @@ function romCalc(x){
  r.vo=r.vb==null||o.every(z=>z==null)?0:r4(Math.PI/40000*((((o[0]||0)+(o[1]||0))/2)**2+(((o[2]||0)+(o[3]||0))/2)**2)/2*L);
  r.vl=r.vb==null?null:r4(r.vb-r.vo);
  r.dmin=r.vb==null?null:Math.min((a+b)/2,(c+d)/2);r.dmax=r.vb==null?null:Math.max((a+b)/2,(c+d)/2);
- r.conf=!x.a?'':!t?'Nº de árvore não existe':t.d!=='S'?'Árvore não está lançada como derrubada':(t.pt==null||t.pt==='')?'Árvore sem pátio':!x.s?'Falta a secção':r.vb==null?'Falta medida':(a<b||c<d)?'Diâm. maior menor que o menor':r.vo>=r.vb?'Oco maior que a tora':(a>300||c>300||L>30)?'Medida fora do normal':'OK';
+ r.conf=(!x.a||blankT(x))?'':!t?'Nº de árvore não existe':t.d!=='S'?'Árvore não está lançada como derrubada':(t.pt==null||t.pt==='')?'Árvore sem pátio':!x.s?'Falta a secção':r.vb==null?'Falta medida':(a<b||c<d)?'Diâm. maior menor que o menor':r.vo>=r.vb?'Oco maior que a tora':(a>300||c>300||L>30)?'Medida fora do normal':'OK';
  return r;
 }
 function sitT(t){
@@ -390,7 +391,7 @@ function compute(){
   t.tr=0;t.vr=0;}
  // romaneio
  const R=[];
- for(const [id,f] of Object.entries(S.romaneio))(f.toras||[]).forEach((x,i)=>{const r=romCalc(x);r.x=x;r.f=f;r.fid=id;r.i=i;r.lote=(f.lotes||{})[x.k]||'';R.push(r)});
+ for(const [id,f] of Object.entries(S.romaneio))(f.toras||[]).forEach((x,i)=>{if(blankT(x))return;const r=romCalc(x);r.x=x;r.f=f;r.fid=id;r.i=i;r.lote=(f.lotes||{})[x.k]||'';R.push(r)});
  for(const r of R)if(r.conf==='OK'){r.t.tr++;r.t.vr+=r.vl}
  // patios
  const PA=new Map();for(const [id] of P)PA.set(id,{id,I:0,J:0,K:0,L:0,M:0,N:0,Pn:0,Q:0,S:0,Tv:0,U:0,V:0,Y:0,Z:0,AA:0,AB:0,AC:0,AD:0});
@@ -691,12 +692,12 @@ const rowR=(x,i)=>`<tr data-k="${esc(x.k)}"><td class="muted">${i+1}</td>${RK.ma
 function patchR(tr){const x=RF.toras.find(t=>t.k===tr.dataset.k);if(!x)return;const r=romCalc(x);const lote=(S.romaneio[RF.id]?.lotes||{})[x.k];
  $('.sp',tr).textContent=r.t?r.t.e:'';$('.pt',tr).textContent=r.t?(r.t.pt??''):'';$('.vb',tr).textContent=r.vb==null?'':nf(r.vb,4);$('.vo',tr).textContent=r.vb==null?'':nf(r.vo,4);$('.vl',tr).textContent=r.vl==null?'':nf(r.vl,4);
  const cf=$('.cf',tr);cf.innerHTML=r.conf?`<span class="chip ${r.conf==='OK'?'c3':'cx'}">${esc(r.conf)}</span>${lote?` <span class="chip c7">${esc(lote)}</span>`:''}`:'';
- const ok=RF.toras.map(romCalc).filter(r=>r.conf==='OK');$('#r-tot').textContent=`${RF.toras.length} toras · ${ok.length} OK · ${nf(ok.reduce((s,r)=>s+r.vl,0),4)} m³ líquido`}
+ const ok=RF.toras.map(romCalc).filter(r=>r.conf==='OK');$('#r-tot').textContent=`${RF.toras.filter(x=>!blankT(x)).length} toras (linhas em branco não contam) · ${ok.length} OK · ${nf(ok.reduce((s,r)=>s+r.vl,0),4)} m³ líquido`}
 const newTora=prev=>{const t={k:uid()};if(prev&&prev.a){t.a=prev.a;t.s=prev.s?String.fromCharCode(Math.min(69,prev.s.toUpperCase().charCodeAt(0)+1)):'A'}return t};
 function openR(id){const f=id?S.romaneio[id]:null;RF=f?{id,data:f.data,local:f.local,rom:f.rom,toras:clone({t:f.toras||[]}).t}:{id:null,data:today(),local:cad('loc')[0]||'',rom:'',toras:[{k:uid()}]};builtR=null;rdirty=false;$('#r-save').textContent='';schedule();scrollTo(0,0)}
 $('#t-fichas').addEventListener('click',e=>{const b=e.target.closest('[data-open]');if(b)openR(b.dataset.open)});
 $('#r-new').onclick=()=>openR(null);
-$('#r-back').onclick=async()=>{if(rdirty){clearTimeout(rtim);await saveR()}RF=null;schedule()};
+$('#r-back').onclick=async()=>{const nb=RF.toras.filter(x=>!blankT(x)||(S.romaneio[RF.id]?.lotes||{})[x.k]);if(nb.length!==RF.toras.length){RF.toras=nb;rdirty=true}if(rdirty){clearTimeout(rtim);await saveR()}RF=null;schedule()};
 $('#r-add').onclick=()=>{const t=newTora(RF.toras[RF.toras.length-1]);RF.toras.push(t);$('#r-grid tbody').insertAdjacentHTML('beforeend',rowR(t,RF.toras.length-1));const tr=$('#r-grid tbody tr:last-child');patchR(tr);$('input[data-f=d1M]',tr).focus();dirtyR()};
 for(const [s,k] of [['#r-data','data'],['#r-local','local'],['#r-rom','rom']])$(s).addEventListener('input',e=>{RF[k]=e.target.value.trim();dirtyR()});
 $('#r-grid').addEventListener('input',e=>{const i=e.target.closest('[data-f]');if(!i)return;const tr=i.closest('tr'),x=RF.toras.find(t=>t.k===tr.dataset.k);let v=i.value.trim();if(i.dataset.f==='s')v=v.toUpperCase();x[i.dataset.f]=v===''?null:v;patchR(tr);dirtyR()});
@@ -824,7 +825,8 @@ function fillLists(){for(const k of ['mot','aju','sk','op','eq','rom','loc'])set
  PATOPT='<option value=""></option>'+pats.map(p=>`<option value="${p}">P${p}</option>`).join('');
  for(const k of ['mot','aju','sk','op','eq','rom','loc','dest','transp']){const base=k==='dest'?[...cad('loc'),...usados('loc')]:k==='transp'?[...TRANSP,...Object.values(S.exped||{}).map(x=>x.transp).filter(Boolean),...Object.values(S.embarque||{}).map(x=>x.transp).filter(Boolean)]:[...cad(k),...usados(k)];
   const l=[...new Set([...base,...extra(k)])].sort((a,b)=>String(a).localeCompare(String(b)));setOpts('.seln[data-c="'+k+'"]',[...l.map(x=>[x,x]),['__novo','+ Outro nome…']],'Escolha…')}
- if(T.length&&T[0].d!==undefined)setDl('#dl-arv',T.filter(t=>t.d==='S').map(t=>`<option value="${t.n}">${esc(t.e)} · P${t.pt??''}</option>`).join(''));setOpts('#fa-patio,#fc-patio,#pc-p,#d-libp',pats.map(p=>[p,'P'+p+(C&&C.PA.get(p)?' · '+C.PA.get(p).st.replace(/^\d /,''):'')]),'Escolha o pátio');
+ if(T.length&&T[0].d!==undefined){const arr=new Set(Object.values(S.arraste||{}).map(x=>String(num(String(x.patio||'').replace(/^P/i,'')))));const med=new Map();for(const [,f] of Object.entries(S.romaneio||{}))for(const x of f.toras||[])if(x.a&&!blankT(x))med.set(String(x.a),(med.get(String(x.a))||'')+String(x.s||'').toUpperCase());
+  setDl('#dl-arv',T.filter(t=>t.d==='S'&&!t.na&&t.pt!=null&&t.pt!==''&&arr.has(String(t.pt))).map(t=>`<option value="${t.n}">${esc(t.e)} · P${t.pt}${med.get(String(t.n))?' · já medidas: '+[...med.get(String(t.n))].sort().join(','):''}</option>`).join(''))}setOpts('#fa-patio,#fc-patio,#pc-p,#d-libp',pats.map(p=>[p,'P'+p+(C&&C.PA.get(p)?' · '+C.PA.get(p).st.replace(/^\d /,''):'')]),'Escolha o pátio');
  setOpts('#p-q',pats.map(p=>[p,'P'+p]),'Todos');setDl('#dl-pat',pats.map(p=>`<option value="${p}">`).join(''));
  setOpts('#d-fn',[...F.values()].map(f=>[f.id,'Folha '+f.id+' · UT '+f.ut+' · '+f.pt]),'Escolha a folha');
  $('#dl-esp').innerHTML=AUT.map(a=>`<option value="${esc(a.e)}">`).join('');
@@ -869,7 +871,7 @@ function buildOps(max){const ops=[],keys={};
  for(const [key,o] of Object.entries(OUT)){if(ops.length>=max)break;const t=key.slice(0,key.indexOf(':'));let op;
   if(t==='arv'){const tr=byNo.get(o.n);if(!tr){delete OUT[key];continue}const L=(S.folhas[tr.f]?.t||{})[o.n]||{};op={tipo:'arv',id:key,n:o.n,v:{d:L.d,m:L.m,o:L.o,pr:L.pr,na:L.na}}}
   else if(t==='fol'){const d=S.folhas[o.f]||{};op={tipo:'fol',id:key,f:o.f,v:{mot:d.mot,aju:d.aju,ini:d.ini,fim:d.fim,ent:d.ent,por:d.por}}}
-  else if(t==='rom'){const f=S.romaneio[o.fid],x=f&&(f.toras||[]).find(z=>z.k===o.k);op={tipo:'rom',id:o.k,del:!!(o.del||!x),v:x?{...x,data:f.data,local:f.local,rom:f.rom,fid:o.fid}:{}}}
+  else if(t==='rom'){const f=S.romaneio[o.fid],x=f&&(f.toras||[]).find(z=>z.k===o.k);const vaz=x&&['d1M','d1m','d2M','d2m','c','o1M','o1m','o2M','o2m'].every(k=>x[k]==null||String(x[k]).trim()==='');op={tipo:'rom',id:o.k,del:!!(o.del||!x||vaz),v:x?{...x,data:f.data,local:f.local,rom:f.rom,fid:o.fid}:{}}}
   else if(t==='embarque'){const x=S.embarque[o.id];if(!x){op={tipo:t,id:o.id,del:true,v:{}}}else{if(!C){continue}const L=embItens(x);op={tipo:t,id:o.id,del:false,v:{...x,det:L.map(i=>({k:i.k,a:i.a,s:i.s,e:i.e,vl:i.vl})),resumo:embResumo(L).map(r=>({e:r.e,q:r.q,v:r.v}))}}}}
   else{const col=t;op={tipo:t,id:o.id,del:!!(o.del||!S[col][o.id]),v:S[col][o.id]||{}}}
   ops.push(op);keys[op.id]=[key,o.seq]}
