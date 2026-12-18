@@ -245,11 +245,12 @@ a{color:var(--grnink)}
    <datalist id="dl-emb"></datalist>
    <div class="note" id="e-st" hidden></div>
   </div>
+  <div class="formcard" id="e-gfbox" hidden style="margin-top:12px"><b>GF emitida no SISFLORA</b><div class="toolbar" style="margin-top:6px"><label style="width:14em">Nº da GF<input id="e-gfn" autocomplete="off"></label><button class="pri" id="e-gfs" type="button">Salvar nº da GF</button><span class="muted" id="e-gfst"></span></div><div class="muted">Emita a GF no SISFLORA com os dados da Pré-GF e anote aqui o número que o sistema gerar.</div></div>
   <h3>Toras deste embarque</h3>
   <div class="scroll"><table class="stack" id="t-embi"></table></div>
   <h3>Resumo por espécie</h3>
   <div class="scroll"><table id="t-embr"></table></div>
-  <div class="row" style="margin-top:14px"><button class="pri" id="e-close" type="button">Fechar embarque</button><button id="e-reopen" type="button" hidden>Reabrir embarque</button><button id="e-doc" type="button">Emitir documento</button><button class="warn" id="e-del" type="button">Excluir embarque</button></div>
+  <div class="row" style="margin-top:14px"><button class="pri" id="e-close" type="button">Fechar embarque</button><button id="e-reopen" type="button" hidden>Reabrir embarque</button><button id="e-doc" type="button">Emitir documento</button><button id="e-pregf" type="button">Pré-GF (SISFLORA)</button><button id="e-copy" type="button">Copiar dados da GF</button><button class="warn" id="e-del" type="button">Excluir embarque</button></div>
  </div>
 </div></section>
 
@@ -594,7 +595,7 @@ function rEmb(){
  $('#e-title').textContent='Embarque nº '+x.n+(fe?' · FECHADO':' · aberto');
  if(builtE!==curE){for(const el of $$('#e-ed [data-f]'))setVal(el,x[el.dataset.f]||'');builtE=curE}
  for(const el of $$('#e-ed [data-f]'))el.disabled=fe;
- $('#e-add').hidden=fe;$('#e-close').hidden=fe;$('#e-reopen').hidden=!fe;$('#e-del').hidden=fe;
+ $('#e-add').hidden=fe;$('#e-close').hidden=fe;$('#e-gfbox').hidden=!fe;$('#e-pregf').hidden=!fe;$('#e-copy').hidden=!fe;if(fe&&document.activeElement!==$('#e-gfn'))$('#e-gfn').value=x.gf||'';$('#e-gfst').textContent=x.gf?'GF '+x.gf+' registrada':'sem GF ainda';$('#e-reopen').hidden=!fe;$('#e-del').hidden=fe;
  const byA=new Map();for(const r of disp){const a=String(r.x.a);if(!byA.has(a))byA.set(a,[]);byA.get(a).push(r)}
  setDl('#dl-emb',[...byA.entries()].sort((a,b)=>a[0]-b[0]).map(([a,L])=>`<option value="${esc(a)}">${esc(L[0].t.e)} · secção ${L.map(r=>esc(secOrd(r.x.s))).sort().join(', ')}</option>`).join(''));
  $('#e-disp').textContent=disp.length+' tora(s) disponível(is)';
@@ -640,6 +641,32 @@ function embDoc(x){const L=embItens(x),RS=embResumo(L),tq=RS.reduce((s,o)=>s+o.q
 <div class="ass"><div>Responsável pelo embarque</div><div>Motorista / transportador</div></div>
 <p style="color:#666;font-size:11px;margin-top:24px">Emitido em ${new Date().toLocaleString('pt-BR')}${dig()?' por '+esc(dig()):''}. Volume pela cubagem Smalian do romaneio (líquido, descontado o oco).</p>
 <script>window.onload=()=>setTimeout(()=>window.print(),300)<\/script></body></html>`}
+function preGfDoc(x){const L=embItens(x),RS=embResumo(L),tq=RS.reduce((s,o)=>s+o.q,0),tv=RS.reduce((s,o)=>s+o.v,0);
+ const f4=v=>nf(v,4);
+ return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Pré-GF embarque nº ${esc(x.n)}</title><style>body{font-family:Arial,Helvetica,sans-serif;color:#111;margin:32px;font-size:13px}h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:22px 0 6px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px 7px;text-align:left}th{background:#e8eee9}.n{text-align:right}.tot td{font-weight:bold;background:#f3f3f3}.cab th{width:30%}.blank{color:#888}.aviso{background:#fff6c2;border:1px solid #e0c200;padding:8px 10px;margin:10px 0}@media print{body{margin:12mm}}</style></head><body>
+<h1>Pré-GF · Embarque nº ${esc(x.n)}</h1><div>Dados para lançar a Guia Florestal no SISFLORA 2.0 (SEMAS-PA)</div>
+<div class="aviso">Este documento <b>não é a GF</b>. Ele só reúne os dados para digitar no SISFLORA. Depois de emitir, anote o número da GF no embarque, no app.</div>
+<h2>Dados da guia</h2><table class="cab">
+<tr><th>Origem</th><td>Exploração ACANGATA · UPA 4</td></tr>
+<tr><th>Data do embarque</th><td>${esc(dt(x.data))}</td></tr>
+<tr><th>Nota fiscal</th><td>${esc(x.nf||'')||'<span class="blank">preencher</span>'}</td></tr>
+<tr><th>Destino / comprador</th><td>${esc(x.dest||'')||'<span class="blank">preencher</span>'}</td></tr>
+<tr><th>Transporte</th><td>${esc(x.transp||'')||'<span class="blank">preencher</span>'}</td></tr>
+<tr><th>Produto</th><td>Tora</td></tr>
+${x.obs?`<tr><th>Obs.</th><td>${esc(x.obs)}</td></tr>`:''}</table>
+<h2>Itens da GF (por espécie)</h2><table><thead><tr><th>#</th><th>Nome científico</th><th>Nome popular</th><th class="n">Quantidade (toras)</th><th class="n">Volume (m³)</th></tr></thead><tbody>${RS.map((o,j)=>`<tr><td>${j+1}</td><td><i>${esc(o.c)}</i></td><td>${esc(o.e)}</td><td class="n">${o.q}</td><td class="n">${f4(o.v)}</td></tr>`).join('')}<tr class="tot"><td></td><td>Total</td><td></td><td class="n">${tq}</td><td class="n">${f4(tv)}</td></tr></tbody></table>
+<h2>Toras (para conferência)</h2><table><thead><tr><th>#</th><th>Nº árvore</th><th>Secção</th><th>Espécie</th><th class="n">m³ líquido</th></tr></thead><tbody>${L.map((i,j)=>'<tr><td>'+(j+1)+'</td><td>'+esc(i.a)+'</td><td>'+esc(secOrd(i.s))+'</td><td>'+esc(i.e)+'</td><td class="n">'+f4(i.vl)+'</td></tr>').join('')}</tbody></table>
+<p style="color:#666;font-size:11px;margin-top:24px">Gerado em ${new Date().toLocaleString('pt-BR')}${dig()?' por '+esc(dig()):''}. Volume líquido pela cubagem Smalian do romaneio. Confira os valores no SISFLORA antes de emitir.</p>
+</body></html>`}
+function preGfTxt(x){const RS=embResumo(embItens(x));const tq=RS.reduce((s,o)=>s+o.q,0),tv=RS.reduce((s,o)=>s+o.v,0);
+ return ['Embarque nº '+x.n+' · '+dt(x.data),'NF: '+(x.nf||''),'Destino: '+(x.dest||''),'Transporte: '+(x.transp||''),'','Nome científico\tNome popular\tToras\tm³',...RS.map(o=>[o.c,o.e,o.q,nf(o.v,4)].join('\t')),['Total','',tq,nf(tv,4)].join('\t')].join('\n')}
+$('#e-pregf').onclick=async()=>{const x=S.embarque[curE];if(!x)return;if(x.fechado!=='S'){toast('Feche o embarque antes da Pré-GF.');return}
+ try{const r=await dls.save({filename:'PreGF_embarque_'+x.n+'_'+(x.data||today())+'.html',mimeType:'text/html',data:preGfDoc(x)});toast(r&&r.status==='saved'?'Pré-GF salva: abra o arquivo ao lado do SISFLORA.':'Pré-GF não salva.')}catch(err){toast('Erro: '+(err.message||err.code))}};
+$('#e-copy').onclick=async()=>{const x=S.embarque[curE];if(!x)return;const t=preGfTxt(x);
+ try{await navigator.clipboard.writeText(t);toast('Dados da GF copiados.')}catch{const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}ta.remove();toast(ok?'Dados da GF copiados.':'Não consegui copiar neste aparelho.')}};
+$('#e-gfs').onclick=async()=>{const x=S.embarque[curE];if(!x)return;const g=$('#e-gfn').value.trim();
+ if(!db){toast('Sem conexão com o banco.');return}
+ await embSet(curE,{gf:g});$('#e-gf').value=g;toast(g?'Nº da GF '+g+' salvo no embarque '+x.n+'.':'Nº da GF apagado.')};
 $('#e-doc').onclick=async()=>{const x=S.embarque[curE];if(!x)return;if(x.fechado!=='S'){toast('Feche o embarque antes de emitir o documento.');return}
  try{const r=await dls.save({filename:'Embarque_'+x.n+'_'+(x.data||today())+'.html',mimeType:'text/html',data:embDoc(x)});toast(r&&r.status==='saved'?'Documento salvo: abra o arquivo para imprimir ou salvar em PDF.':'Documento não salvo.')}catch(err){toast('Erro: '+(err.message||err.code))}};
 
